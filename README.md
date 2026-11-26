@@ -70,3 +70,19 @@ To update the Gemini CLI to the latest version in the future, run:
 ```bash
 sudo npm install -g @google/gemini-cli@latest
 ```
+
+### Antigravity IDE Updates
+
+If the **Antigravity** buttons (Dashboard, Local Paths, or Tasks) stop opening Antigravity IDE after an IDE update:
+
+1. **SUID Sandbox Error (`chrome-sandbox`):**
+   Antigravity IDE updates can reset permissions on `/opt/antigravity-ide/chrome-sandbox`, causing Electron to abort with `The SUID sandbox helper binary was found, but is not configured correctly`.
+   - `server/services/ideLauncher.js` currently passes `--no-sandbox` to `/opt/antigravity-ide/antigravity-ide` to bypass this automatically.
+   - Alternatively, you can restore SUID permissions manually:
+     ```bash
+     sudo chown root:root /opt/antigravity-ide/chrome-sandbox && sudo chmod 4755 /opt/antigravity-ide/chrome-sandbox
+     ```
+2. **CLI Wrapper vs Direct Binary:**
+   `/usr/local/bin/antigravity-ide` runs `cli.js`, which spawns Electron with `stdio: "ignore"` and exits `0` immediately—hiding startup errors. `server/services/ideLauncher.js` launches `/opt/antigravity-ide/antigravity-ide` directly so real `stderr` and exit codes are captured. If a future update changes the install location, update `IDE_CANDIDATES.antigravity` in `server/services/ideLauncher.js`.
+3. **Opening a New Window Without a Path:**
+   When launching from the Dashboard **Antigravity** button (no path argument), `--new-window` is required when an Antigravity IDE instance is already running.

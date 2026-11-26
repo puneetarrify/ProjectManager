@@ -31,6 +31,10 @@ class App {
         if (btnNew) {
             btnNew.style.display = (activeId === 'nav-dashboard') ? 'inline-flex' : 'none';
         }
+        const btnAntigravity = document.getElementById('btn-open-antigravity');
+        if (btnAntigravity) {
+            btnAntigravity.style.display = (activeId === 'nav-dashboard') ? 'inline-flex' : 'none';
+        }
     }
 
     bindGlobalEvents() {
@@ -67,6 +71,24 @@ class App {
                         this.showToast(error.message, 'error');
                     }
                 });
+            });
+        }
+
+        const btnOpenAntigravity = document.getElementById('btn-open-antigravity');
+        if (btnOpenAntigravity) {
+            btnOpenAntigravity.addEventListener('click', async () => {
+                const originalHtml = btnOpenAntigravity.innerHTML;
+                btnOpenAntigravity.disabled = true;
+                btnOpenAntigravity.innerHTML = `<i class='bx bx-loader-alt bx-spin'></i> Opening...`;
+                try {
+                    await api.openIDE('antigravity');
+                    this.showToast('Opening Antigravity IDE...', 'success');
+                } catch (error) {
+                    this.showToast(error.message, 'error');
+                } finally {
+                    btnOpenAntigravity.disabled = false;
+                    btnOpenAntigravity.innerHTML = originalHtml;
+                }
             });
         }
     }

@@ -64,6 +64,7 @@ class ApiClient {
     removeTask(id) { return this.request(`/tasks/${id}`, 'DELETE'); }
     getTaskContent(id) { return this.request(`/tasks/${id}/content`); }
     openTaskContext(id, ide) { return this.request(`/tasks/${id}/context/open`, 'POST', { ide }); }
+    openIDE(ide = 'antigravity', path = null) { return this.request('/ide/open', 'POST', { ide, path }); }
     refreshProjectContext(id) { return this.request(`/projects/${id}/context/refresh`, 'POST'); }
 
     isSalesforceCredential(c) {

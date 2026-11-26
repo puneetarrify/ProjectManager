@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const db = require('../db');
+const { openInIDE } = require('../services/ideLauncher');
 
 // GET task content (markdown file)
 router.get('/:id/content', (req, res) => {
@@ -46,27 +47,22 @@ router.delete('/:id', (req, res) => {
 });
 
 // POST open context file in IDE
-router.post('/:id/context/open', (req, res) => {
+router.post('/:id/context/open', async (req, res) => {
     const { ide } = req.body;
     const stmt = db.prepare('SELECT context_path FROM tasks WHERE id = ?');
     const task = stmt.get(req.params.id);
-    
+
     if (!task || !task.context_path) {
         return res.status(404).json({ error: 'Context path not found' });
     }
-    
-    const { exec } = require('child_process');
-    const command = ide === 'antigravity'
-        ? `antigravity "${task.context_path}" 2>/dev/null || antigravity-ide "${task.context_path}"`
-        : `idea "${task.context_path}"`;
-    
-    exec(command, (error) => {
-        if (error) {
-            console.error('Error opening IDE:', error);
-        }
-    });
-    
-    res.json({ success: true });
+
+    try {
+        const result = await openInIDE(task.context_path, ide);
+        res.json({ success: true, ...result });
+    } catch (error) {
+        console.error('Error opening IDE:', error);
+        res.status(error.statusCode || 500).json({ error: error.message || 'Failed to open IDE' });
+    }
 });
 
 module.exports = router;

@@ -1,29 +1,25 @@
 const express = require('express');
 const router = express.Router();
 const db = require('../db');
-const { exec } = require('child_process');
+const { openInIDE } = require('../services/ideLauncher');
 
 // POST open path in intellij or antigravity
-router.post('/:id/open', (req, res) => {
+router.post('/:id/open', async (req, res) => {
     const { ide } = req.body;
     const stmt = db.prepare('SELECT path FROM local_paths WHERE id = ?');
     const row = stmt.get(req.params.id);
-    
+
     if (!row) {
         return res.status(404).json({ error: 'Path not found' });
     }
-    
-    const command = ide === 'antigravity'
-        ? `antigravity "${row.path}" 2>/dev/null || antigravity-ide "${row.path}"`
-        : `idea "${row.path}"`;
-    
-    exec(command, (error) => {
-        if (error) {
-            console.error('Error opening IDE:', error);
-        }
-    });
-    
-    res.json({ success: true });
+
+    try {
+        const result = await openInIDE(row.path, ide);
+        res.json({ success: true, ...result });
+    } catch (error) {
+        console.error('Error opening IDE:', error);
+        res.status(error.statusCode || 500).json({ error: error.message || 'Failed to open IDE' });
+    }
 });
 
 // PUT update path

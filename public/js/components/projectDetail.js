@@ -131,8 +131,8 @@ class ProjectDetail {
                             <td style="font-family: monospace; color: var(--text-muted)">${p.path}</td>
                             <td style="display: flex; gap: 8px;">
                                 <button class="btn btn-icon" style="color: var(--primary-color)" onclick="projectDetail.editPath(${p.id})" title="Edit Path"><i class='bx bx-edit'></i></button>
-                                <button class="btn btn-icon" style="color: var(--primary-color)" onclick="projectDetail.openPathInIDE(${p.id}, 'intellij')" title="Open in IntelliJ IDE"><i class='bx bx-code-alt'></i> IntelliJ</button>
-                                <button class="btn btn-icon" style="color: var(--primary-color)" onclick="projectDetail.openPathInIDE(${p.id}, 'antigravity')" title="Open in Antigravity"><i class='bx bx-code-alt'></i> Antigravity</button>
+                                <button class="btn btn-icon" style="color: var(--primary-color)" onclick="projectDetail.openPathInIDE(${p.id}, 'intellij', this)" title="Open in IntelliJ IDE"><i class='bx bx-code-alt'></i> IntelliJ</button>
+                                <button class="btn btn-icon" style="color: var(--primary-color)" onclick="projectDetail.openPathInIDE(${p.id}, 'antigravity', this)" title="Open in Antigravity"><i class='bx bx-code-alt'></i> Antigravity</button>
                                 <button class="btn-icon" style="color: var(--danger-color)" onclick="projectDetail.removePath(${p.id})"><i class='bx bx-trash'></i></button>
                             </td>
                         </tr>
@@ -160,8 +160,8 @@ class ProjectDetail {
                             <td>${t.priority}</td>
                             <td style="display: flex; gap: 8px;">
                                 <button class="btn btn-icon" style="color: var(--primary-color)" onclick="projectDetail.editTask(${t.id})" title="Edit Task"><i class='bx bx-edit'></i></button>
-                                <button class="btn btn-icon" style="color: var(--primary-color)" onclick="projectDetail.openTaskContext(${t.id}, 'intellij')" title="Open Context in IntelliJ IDE"><i class='bx bx-code-alt'></i> IntelliJ</button>
-                                <button class="btn btn-icon" style="color: var(--primary-color)" onclick="projectDetail.openTaskContext(${t.id}, 'antigravity')" title="Open Context in Antigravity"><i class='bx bx-code-alt'></i> Antigravity</button>
+                                <button class="btn btn-icon" style="color: var(--primary-color)" onclick="projectDetail.openTaskContext(${t.id}, 'intellij', this)" title="Open Context in IntelliJ IDE"><i class='bx bx-code-alt'></i> IntelliJ</button>
+                                <button class="btn btn-icon" style="color: var(--primary-color)" onclick="projectDetail.openTaskContext(${t.id}, 'antigravity', this)" title="Open Context in Antigravity"><i class='bx bx-code-alt'></i> Antigravity</button>
                                 <button class="btn-icon" style="color: var(--danger-color)" onclick="projectDetail.removeTask(${t.id})" title="Delete Task"><i class='bx bx-trash'></i></button>
                             </td>
                         </tr>
@@ -413,24 +413,33 @@ class ProjectDetail {
         });
     }
 
-    async openPathInIDE(id, ide) {
+    async openWithButton(btn, action, successMessage) {
+        const originalHtml = btn ? btn.innerHTML : null;
+        if (btn) {
+            btn.disabled = true;
+            btn.innerHTML = `<i class='bx bx-loader-alt bx-spin'></i> Opening...`;
+        }
         try {
-            await api.openPath(id, ide);
-            app.showToast(`Opening in ${ide === 'intellij' ? 'IntelliJ IDE' : 'Antigravity'}...`, 'success');
+            await action();
+            app.showToast(successMessage, 'success');
         } catch (err) {
             app.showToast(err.message, 'error');
+        } finally {
+            if (btn && originalHtml) {
+                btn.disabled = false;
+                btn.innerHTML = originalHtml;
+            }
         }
     }
 
+    openPathInIDE(id, ide, btn) {
+        const label = ide === 'intellij' ? 'IntelliJ IDE' : 'Antigravity';
+        return this.openWithButton(btn, () => api.openPath(id, ide), `Opening in ${label}...`);
+    }
 
-
-    async openTaskContext(id, ide) {
-        try {
-            await api.openTaskContext(id, ide);
-            app.showToast(`Opening Context in ${ide === 'intellij' ? 'IntelliJ IDE' : 'Antigravity'}...`, 'success');
-        } catch (err) {
-            app.showToast(err.message, 'error');
-        }
+    openTaskContext(id, ide, btn) {
+        const label = ide === 'intellij' ? 'IntelliJ IDE' : 'Antigravity';
+        return this.openWithButton(btn, () => api.openTaskContext(id, ide), `Opening Context in ${label}...`);
     }
 
     async refreshProjectContext() {

@@ -9,6 +9,7 @@ const taskRoutes = require('./routes/tasks');
 const credentialRoutes = require('./routes/credentials');
 const globalCredentialRoutes = require('./routes/globalCredentials');
 const imageConverterRoutes = require('./routes/imageConverter');
+const { openInIDE } = require('./services/ideLauncher');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -27,6 +28,17 @@ app.use('/api/tasks', taskRoutes);
 app.use('/api/credentials', credentialRoutes);
 app.use('/api/global-credentials', globalCredentialRoutes);
 app.use('/api/image-converter', imageConverterRoutes);
+
+app.post('/api/ide/open', async (req, res) => {
+    const { ide = 'antigravity', path: targetPath = null } = req.body || {};
+    try {
+        const result = await openInIDE(targetPath, ide);
+        res.json({ success: true, ...result });
+    } catch (error) {
+        console.error('Error opening IDE:', error);
+        res.status(error.statusCode || 500).json({ error: error.message || 'Failed to open IDE' });
+    }
+});
 
 // Serve Frontend fallback
 app.use((req, res) => {
