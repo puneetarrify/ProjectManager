@@ -7,6 +7,17 @@ const db = new Database(dbPath, { verbose: console.log });
 // Enable foreign keys
 db.pragma('foreign_keys = ON');
 
+function hasColumn(tableName, columnName) {
+  const columns = db.prepare(`PRAGMA table_info(${tableName})`).all();
+  return columns.some((col) => col.name === columnName);
+}
+
+function renameColumnIfExists(tableName, oldName, newName) {
+  if (hasColumn(tableName, oldName) && !hasColumn(tableName, newName)) {
+    db.exec(`ALTER TABLE ${tableName} RENAME COLUMN ${oldName} TO ${newName};`);
+  }
+}
+
 // Initialize Schema
 function initDb() {
   db.exec(`
@@ -17,7 +28,6 @@ function initDb() {
         status TEXT DEFAULT 'Active' CHECK(status IN ('Active', 'On Hold', 'Completed', 'Archived')),
         sfdc_username TEXT DEFAULT '',
         sfdc_password TEXT DEFAULT '',
-        sfdc_security_token TEXT DEFAULT '',
         created_at TEXT DEFAULT (datetime('now', 'localtime')),
         updated_at TEXT DEFAULT (datetime('now', 'localtime')),
         last_visited_at TEXT DEFAULT (datetime('now', 'localtime'))
@@ -39,9 +49,9 @@ function initDb() {
       db.exec("ALTER TABLE projects ADD COLUMN sfdc_password TEXT DEFAULT '';");
   } catch (err) {}
 
-  try {
-      db.exec("ALTER TABLE projects ADD COLUMN sfdc_security_token TEXT DEFAULT '';");
-  } catch (err) {}
+  if (hasColumn('projects', 'sfdc_security_token')) {
+      db.exec("ALTER TABLE projects DROP COLUMN sfdc_security_token;");
+  }
 
   try {
       db.exec("ALTER TABLE global_credentials ADD COLUMN login_url TEXT DEFAULT '';");
@@ -91,7 +101,7 @@ function initDb() {
         label TEXT DEFAULT '',
         username TEXT DEFAULT '',
         password TEXT DEFAULT '',
-        security_token TEXT DEFAULT '',
+        additional_details TEXT DEFAULT '',
         login_url TEXT DEFAULT '',
         created_at TEXT DEFAULT (datetime('now', 'localtime')),
         FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE
@@ -102,22 +112,27 @@ function initDb() {
         label TEXT NOT NULL,
         username TEXT DEFAULT '',
         password TEXT DEFAULT '',
-        security_token TEXT DEFAULT '',
+        additional_details TEXT DEFAULT '',
         login_url TEXT DEFAULT '',
         created_at TEXT DEFAULT (datetime('now', 'localtime'))
     );
+  `);
 
+  renameColumnIfExists('project_credentials', 'security_token', 'additional_details');
+  renameColumnIfExists('global_credentials', 'security_token', 'additional_details');
+
+  db.exec(`
     UPDATE project_credentials SET 
         username = TRIM(username), 
         password = TRIM(password), 
-        security_token = TRIM(security_token), 
+        additional_details = TRIM(additional_details), 
         login_url = TRIM(login_url), 
         label = TRIM(label);
 
     UPDATE global_credentials SET 
         username = TRIM(username), 
         password = TRIM(password), 
-        security_token = TRIM(security_token), 
+        additional_details = TRIM(additional_details), 
         login_url = TRIM(login_url), 
         label = TRIM(label);
   `);

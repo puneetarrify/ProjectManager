@@ -39,7 +39,7 @@ class ApiClient {
     // Sub-resources
     addConnection(projectId, data) { return this.request(`/projects/${projectId}/connections`, 'POST', data); }
     authenticateConnection(projectId, data) { return this.request(`/projects/${projectId}/connections/authenticate`, 'POST', data); }
-    soapLoginConnection(data) { return this.request('/connections/soap-login', 'POST', data); }
+    webLoginConnection(data) { return this.request('/connections/web-login', 'POST', data); }
     updateConnection(id, data) { return this.request(`/connections/${id}`, 'PUT', data); }
     removeConnection(id) { return this.request(`/connections/${id}`, 'DELETE'); }
     openConnection(id) { return this.request(`/connections/${id}/open`, 'POST'); }
@@ -67,18 +67,24 @@ class ApiClient {
     openIDE(ide = 'antigravity', path = null) { return this.request('/ide/open', 'POST', { ide, path }); }
     refreshProjectContext(id) { return this.request(`/projects/${id}/context/refresh`, 'POST'); }
 
+    escapeHtml(value) {
+        return String(value ?? '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
+
     isSalesforceCredential(c) {
-        if (!c || !c.password || !c.password.trim()) return false;
-        
-        // Security token is strong indicator of Salesforce credential
-        if (c.security_token && c.security_token.trim().length > 0) return true;
-        
+        if (!c) return false;
+
         const loginUrl = (c.login_url || '').trim().toLowerCase();
         if (loginUrl.length > 0) {
             const sfDomains = ['salesforce.com', 'force.com', 'cloudforce.com', 'salesforce-setup.com', 'site.com'];
             return sfDomains.some(domain => loginUrl.includes(domain));
         }
-        
+
         // If login_url is empty, check if label or username indicates non-Salesforce service
         const text = ((c.label || '') + ' ' + (c.username || '')).toLowerCase();
         const nonSfKeywords = [
@@ -89,7 +95,7 @@ class ApiClient {
         if (nonSfKeywords.some(kw => text.includes(kw)) || /\bfa\b/i.test(text) || /\bfa\s*[-_]/i.test(text)) {
             return false;
         }
-        
+
         // Default for empty login_url without explicit non-SF service is Salesforce
         return true;
     }

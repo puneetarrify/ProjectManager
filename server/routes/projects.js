@@ -1,6 +1,19 @@
 const express = require('express');
 const router = express.Router();
 const db = require('../db');
+const { loginWithBrowser } = require('../services/sfAuth');
+
+function formatCredentialMarkdown(c) {
+    const parts = [
+        `**Label:** ${c.label}`,
+        `**Username:** ${c.username}`,
+        `**Password:** ${c.password}`
+    ];
+    if (c.additional_details && c.additional_details.trim()) {
+        parts.push(`**Additional Details:** ${c.additional_details}`);
+    }
+    return `- ${parts.join(' | ')}\n`;
+}
 
 // GET all projects
 router.get('/', (req, res) => {
@@ -103,56 +116,33 @@ router.post('/:id/connections', (req, res) => {
     res.status(201).json({ id: info.lastInsertRowid });
 });
 
-// POST authenticate and add connection to project
-router.post('/:id/connections/authenticate', (req, res) => {
-    const { alias, username, org_type } = req.body;
+// POST authenticate and add connection to project via browser UI
+router.post('/:id/connections/authenticate', async (req, res) => {
+    const { alias, username, org_type, login_url, set_default = false } = req.body;
     if (!alias || !org_type) {
         return res.status(400).json({ error: 'Alias and org_type are required' });
     }
 
-    const instanceUrl = (org_type === 'Production' || org_type === 'DevHub') 
-        ? 'https://login.salesforce.com' 
-        : 'https://test.salesforce.com';
-
-    let command = `sf org login web -a "${alias.trim()}" -r "${instanceUrl}"`;
-    if (org_type === 'DevHub') {
-        command += ' -d';
-    }
-
-    const { exec } = require('child_process');
-    exec(command, (error, stdout, stderr) => {
-        if (error) {
-            console.error(`Error running sf org login: ${error.message}`);
-            return res.status(500).json({ error: `Authentication failed: ${stderr || error.message}` });
-        }
-
-        const displayCommand = `sf org display -o "${alias.trim()}" --json`;
-        exec(displayCommand, (displayError, displayStdout, displayStderr) => {
-            let finalUsername = username;
-            let orgId = '';
-
-            if (!displayError && displayStdout) {
-                try {
-                    const details = JSON.parse(displayStdout);
-                    if (details.result) {
-                        finalUsername = details.result.username || username;
-                        orgId = details.result.id || details.result.orgId || '';
-                    }
-                } catch (e) {
-                    console.error('Failed to parse sf org display output:', e);
-                }
-            }
-
-            try {
-                const stmt = db.prepare('INSERT INTO sfdc_connections (project_id, alias, username, org_type, org_id) VALUES (?, ?, ?, ?, ?)');
-                const info = stmt.run(req.params.id, alias, finalUsername, org_type || 'Sandbox', orgId);
-                res.status(201).json({ id: info.lastInsertRowid, username: finalUsername, org_id: orgId });
-            } catch (dbError) {
-                console.error('Failed to insert connection into DB:', dbError);
-                res.status(500).json({ error: `Failed to save connection to database: ${dbError.message}` });
-            }
+    try {
+        const result = await loginWithBrowser({
+            projectId: req.params.id,
+            alias,
+            username,
+            login_url,
+            org_type,
+            set_default
         });
-    });
+        res.status(201).json({
+            id: result.connectionId,
+            alias: result.alias,
+            username: result.username,
+            org_id: result.orgId,
+            instanceUrl: result.instanceUrl
+        });
+    } catch (err) {
+        console.error('Error running sf org login:', err);
+        res.status(400).json({ error: err.message || 'Authentication failed' });
+    }
 });
 
 // POST add path to project
@@ -168,12 +158,12 @@ router.post('/:id/credentials', (req, res) => {
     const label = (req.body.label || '').trim();
     const username = (req.body.username || '').trim();
     const password = (req.body.password || '').trim();
-    const security_token = (req.body.security_token || '').trim();
+    const additional_details = (req.body.additional_details || '').trim();
     const login_url = (req.body.login_url || '').trim();
 
     try {
-        const stmt = db.prepare('INSERT INTO project_credentials (project_id, label, username, password, security_token, login_url) VALUES (?, ?, ?, ?, ?, ?)');
-        const info = stmt.run(req.params.id, label, username, password, security_token, login_url);
+        const stmt = db.prepare('INSERT INTO project_credentials (project_id, label, username, password, additional_details, login_url) VALUES (?, ?, ?, ?, ?, ?)');
+        const info = stmt.run(req.params.id, label, username, password, additional_details, login_url);
         res.status(201).json({ id: info.lastInsertRowid });
     } catch (err) {
         res.status(500).json({ error: err.message });
@@ -214,7 +204,7 @@ router.post('/:id/tasks', (req, res) => {
     if (credentials.length > 0) {
         taskContent += `## SFDC Credentials\n`;
         credentials.forEach(c => {
-            taskContent += `- **Label:** ${c.label} | **Username:** ${c.username} | **Password:** ${c.password} | **Security Token:** ${c.security_token}\n`;
+            taskContent += formatCredentialMarkdown(c);
         });
         taskContent += `\n`;
     }
@@ -293,7 +283,7 @@ router.post('/:id/context/refresh', (req, res) => {
     if (credentials.length > 0) {
         contextContent += `## SFDC Credentials\n`;
         credentials.forEach(c => {
-            contextContent += `- **Label:** ${c.label} | **Username:** ${c.username} | **Password:** ${c.password} | **Security Token:** ${c.security_token}\n`;
+            contextContent += formatCredentialMarkdown(c);
         });
         contextContent += `\n`;
     }

@@ -1,29 +1,8 @@
 const express = require('express');
 const router = express.Router();
 const db = require('../db');
-const { exec } = require('child_process');
-const { loginAndConnectOrg, performSoapLogin, authorizeAccessToken } = require('../services/soapAuth');
-
-function openUrlInBrowser(url) {
-    return new Promise((resolve, reject) => {
-        let command;
-        if (process.platform === 'darwin') {
-            command = `open "${url}"`;
-        } else if (process.platform === 'win32') {
-            command = `start "" "${url}"`;
-        } else {
-            command = `xdg-open "${url}"`;
-        }
-
-        exec(command, (error, stdout, stderr) => {
-            if (error) {
-                console.error('Error opening browser:', error || stderr);
-                return reject(error);
-            }
-            resolve({ stdout, stderr });
-        });
-    });
-}
+const { execFile } = require('child_process');
+const { loginWithBrowser, resolveLoginScreenUrl, openUrlInBrowser } = require('../services/sfAuth');
 
 function findCredentialsForConnection(conn) {
     let cred = null;
@@ -45,22 +24,22 @@ function findCredentialsForConnection(conn) {
     return cred;
 }
 
-// POST SOAP login to Salesforce CLI
-router.post('/soap-login', async (req, res) => {
+// POST Browser Web login to Salesforce CLI
+router.post('/web-login', async (req, res) => {
     try {
-        const result = await loginAndConnectOrg(req.body);
+        const result = await loginWithBrowser(req.body);
         res.json({
             success: true,
-            message: `Successfully authenticated ${result.alias} (${result.username}) via SOAP API`,
+            message: `Successfully authenticated ${result.alias}${result.username ? ` (${result.username})` : ''} via browser login`,
             ...result
         });
     } catch (err) {
-        console.error('SOAP Login error:', err);
-        res.status(400).json({ error: err.message || 'SOAP Login failed' });
+        console.error('Browser CLI Login error:', err);
+        res.status(400).json({ error: err.message || 'Browser CLI login failed' });
     }
 });
 
-// POST open connection in browser
+// POST open connection login screen in browser (for passkey/manual login)
 router.post('/:id/open', async (req, res) => {
     try {
         const stmt = db.prepare('SELECT * FROM sfdc_connections WHERE id = ?');
@@ -70,120 +49,19 @@ router.post('/:id/open', async (req, res) => {
             return res.status(404).json({ error: 'Connection not found' });
         }
 
-        const alias = (conn.alias || '').trim();
-        const username = (conn.username || '').trim();
-        const orgType = conn.org_type || 'Production';
-
-        let frontdoorUrl = null;
-
-        // 1. Check if matching stored credentials exist to generate a fresh session via SOAP
         const cred = findCredentialsForConnection(conn);
-
-        if (cred && cred.username && cred.password) {
-            try {
-                const soapResult = await performSoapLogin({
-                    username: cred.username,
-                    password: cred.password,
-                    securityToken: cred.security_token || '',
-                    loginUrl: cred.login_url || '',
-                    orgType: orgType
-                });
-
-                if (soapResult && soapResult.instanceUrl && soapResult.sessionId) {
-                    frontdoorUrl = `${soapResult.instanceUrl.replace(/\/$/, '')}/secur/frontdoor.jsp?sid=${encodeURIComponent(soapResult.sessionId)}`;
-
-                    // Asynchronously refresh CLI auth in background so CLI commands stay valid
-                    authorizeAccessToken({
-                        sessionId: soapResult.sessionId,
-                        instanceUrl: soapResult.instanceUrl,
-                        alias: alias,
-                        setDefault: false
-                    }).catch(cliErr => {
-                        console.warn('Background CLI token refresh notice:', cliErr.message);
-                    });
-                }
-            } catch (soapErr) {
-                console.warn('SOAP login attempt failed, falling back to CLI session:', soapErr.message);
-            }
-        }
-
-        // 2. If no credentials or SOAP login failed, attempt standard `sf org open`
-        if (!frontdoorUrl) {
-            try {
-                const openResult = await new Promise((resolve, reject) => {
-                    exec(`sf org open -o "${alias}" --url-only --json`, (err, stdout, stderr) => {
-                        if (err) return reject({ error: err, stdout, stderr });
-                        try {
-                            const parsed = JSON.parse(stdout);
-                            if (parsed.status === 0 && parsed.result && parsed.result.url) {
-                                return resolve(parsed.result.url);
-                            }
-                        } catch (e) {}
-                        resolve(null);
-                    });
-                });
-
-                if (openResult) {
-                    frontdoorUrl = openResult;
-                }
-            } catch (cliErr) {
-                console.log('sf org open --url-only failed, checking CLI access token...');
-            }
-        }
-
-        // 3. Fallback: extract existing accessToken and instanceUrl from CLI auth store
-        if (!frontdoorUrl) {
-            try {
-                const orgInfo = await new Promise((resolve, reject) => {
-                    exec(`sf org display -o "${alias}" --json`, (err, stdout) => {
-                        if (err) return reject(err);
-                        try {
-                            const parsed = JSON.parse(stdout);
-                            if (parsed.status === 0 && parsed.result) {
-                                return resolve(parsed.result);
-                            }
-                        } catch (e) {}
-                        reject(new Error('Failed to parse sf org display output'));
-                    });
-                });
-
-                const tokenInfo = await new Promise((resolve, reject) => {
-                    exec(`sf org auth show-access-token -o "${alias}" --json`, (err, stdout) => {
-                        if (err) return reject(err);
-                        try {
-                            const parsed = JSON.parse(stdout);
-                            if (parsed.status === 0 && parsed.result && parsed.result.accessToken) {
-                                return resolve(parsed.result.accessToken);
-                            }
-                        } catch (e) {}
-                        reject(new Error('Failed to parse access token'));
-                    });
-                });
-
-                if (orgInfo && orgInfo.instanceUrl && tokenInfo) {
-                    frontdoorUrl = `${orgInfo.instanceUrl.replace(/\/$/, '')}/secur/frontdoor.jsp?sid=${encodeURIComponent(tokenInfo)}`;
-                }
-            } catch (tokenErr) {
-                console.error('Failed to retrieve token from CLI:', tokenErr.message);
-            }
-        }
-
-        if (!frontdoorUrl) {
-            return res.status(400).json({
-                error: `Unable to open org "${alias}". The session may have expired or is invalid. Please re-authenticate the connection.`
-            });
-        }
+        const loginUrl = resolveLoginScreenUrl(conn, cred);
 
         let launched = false;
         try {
-            await openUrlInBrowser(frontdoorUrl);
+            await openUrlInBrowser(loginUrl);
             launched = true;
         } catch (launchErr) {
             console.warn('Could not launch browser automatically via xdg-open/open:', launchErr.message);
             launched = false;
         }
 
-        res.json({ success: true, url: frontdoorUrl, launched });
+        res.json({ success: true, url: loginUrl, launched });
     } catch (err) {
         console.error('Error in open connection:', err);
         res.status(500).json({ error: err.message || 'Failed to open SFDC connection' });
@@ -199,9 +77,7 @@ router.post('/:id/test', (req, res) => {
         return res.status(404).json({ error: 'Connection not found' });
     }
     
-    const command = `sf org display -o "${row.alias.trim()}" --json`;
-    
-    exec(command, (error, stdout, stderr) => {
+    execFile('sf', ['org', 'display', '-o', row.alias.trim(), '--json'], (error, stdout, stderr) => {
         if (error) {
             console.error('Error testing SFDC connection:', error);
             let errMsg = 'Connection configuration is not valid or session expired.';

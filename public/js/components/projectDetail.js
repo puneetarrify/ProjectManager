@@ -229,18 +229,6 @@ class ProjectDetail {
                     app.showToast(err.message, 'error');
                     this.newConnection();
                 }
-            },
-            async (soapData) => {
-                try {
-                    soapData.projectId = this.currentProject.id;
-                    const result = await api.soapLoginConnection(soapData);
-                    modals.close();
-                    app.showToast(`Successfully authenticated ${result.alias} (${result.username}) via SOAP API`);
-                    this.render(this.currentProject.id);
-                } catch (err) {
-                    app.showToast(err.message, 'error');
-                    this.newConnection();
-                }
             }
         );
     }
@@ -372,7 +360,7 @@ class ProjectDetail {
             if (res && res.url && res.launched === false) {
                 window.open(res.url, '_blank');
             }
-            app.showToast('Opening SFDC connection in browser...', 'success');
+            app.showToast('Opening Salesforce login screen in browser...', 'success');
         } catch (err) {
             app.showToast(err.message, 'error');
         } finally {
@@ -474,6 +462,12 @@ class ProjectDetail {
         }
     }
 
+    async copyCredentialField(credId, field) {
+        const cred = this.currentProject?.credentials?.find(c => c.id === credId);
+        if (!cred || !cred[field]) return;
+        await this.copyText(cred[field]);
+    }
+
     renderCredentials(creds) {
         if (!creds || creds.length === 0) {
             return `<div style="text-align: center; color: var(--text-muted); padding: 24px 0;">No credentials mapped yet.</div>`;
@@ -488,47 +482,46 @@ class ProjectDetail {
                             <th>Login URL</th>
                             <th>Username</th>
                             <th>Password</th>
-                            <th>Security Token</th>
+                            <th>Additional details</th>
                             <th style="min-width: 170px; text-align: right;">Actions</th>
                         </tr>
                     </thead>
                     <tbody>
                         ${creds.map(c => `
                             <tr>
-                                <td><strong>${c.label}</strong></td>
+                                <td><strong>${api.escapeHtml(c.label)}</strong></td>
                                 <td>
                                     <div style="display: flex; align-items: center; gap: 8px;">
-                                        ${c.login_url ? `<a href="${c.login_url}" target="_blank" rel="noopener noreferrer" style="color: var(--primary-color); word-break: break-all;">${c.login_url}</a> <button class="btn-icon" onclick="projectDetail.copyText('${c.login_url.replace(/'/g, "\\'")}')" style="padding: 2px;" title="Copy Login URL"><i class='bx bx-copy'></i></button>` : '<span style="color: var(--text-muted);">-</span>'}
+                                        ${c.login_url ? `<a href="${api.escapeHtml(c.login_url)}" target="_blank" rel="noopener noreferrer" style="color: var(--primary-color); word-break: break-all;">${api.escapeHtml(c.login_url)}</a> <button class="btn-icon" onclick="projectDetail.copyCredentialField(${c.id}, 'login_url')" style="padding: 2px;" title="Copy Login URL"><i class='bx bx-copy'></i></button>` : '<span style="color: var(--text-muted);">-</span>'}
                                     </div>
                                 </td>
                                 <td>
                                     <div style="display: flex; align-items: center; gap: 8px;">
-                                        <span style="font-family: monospace;">${c.username || '-'}</span>
-                                        ${c.username ? `<button class="btn-icon" onclick="projectDetail.copyText('${c.username}')" style="padding: 2px;" title="Copy Username"><i class='bx bx-copy'></i></button>` : ''}
+                                        <span style="font-family: monospace;">${api.escapeHtml(c.username || '-')}</span>
+                                        ${c.username ? `<button class="btn-icon" onclick="projectDetail.copyCredentialField(${c.id}, 'username')" style="padding: 2px;" title="Copy Username"><i class='bx bx-copy'></i></button>` : ''}
                                     </div>
                                 </td>
                                 <td>
                                     <div style="display: flex; align-items: center; gap: 8px;">
-                                        <input type="password" readonly value="${c.password || ''}" class="cred-input" id="cred-pwd-${c.id}" style="width: 120px;">
+                                        <input type="password" readonly value="${api.escapeHtml(c.password || '')}" class="cred-input" id="cred-pwd-${c.id}" style="width: 120px;">
                                         ${c.password ? `
                                             <button class="btn-icon" onclick="projectDetail.toggleCredential('cred-pwd-${c.id}')" style="padding: 2px;" title="Show/Hide Password"><i class='bx bx-show' id="cred-pwd-${c.id}-icon"></i></button>
-                                            <button class="btn-icon" onclick="projectDetail.copyText('${c.password}')" style="padding: 2px;" title="Copy Password"><i class='bx bx-copy'></i></button>
+                                            <button class="btn-icon" onclick="projectDetail.copyCredentialField(${c.id}, 'password')" style="padding: 2px;" title="Copy Password"><i class='bx bx-copy'></i></button>
                                         ` : '<span style="color: var(--text-muted);">-</span>'}
                                     </div>
                                 </td>
                                 <td>
-                                    <div style="display: flex; align-items: center; gap: 8px;">
-                                        <input type="password" readonly value="${c.security_token || ''}" class="cred-input" id="cred-tok-${c.id}" style="width: 150px;">
-                                        ${c.security_token ? `
-                                            <button class="btn-icon" onclick="projectDetail.toggleCredential('cred-tok-${c.id}')" style="padding: 2px;" title="Show/Hide Security Token"><i class='bx bx-show' id="cred-tok-${c.id}-icon"></i></button>
-                                            <button class="btn-icon" onclick="projectDetail.copyText('${c.security_token}')" style="padding: 2px;" title="Copy Security Token"><i class='bx bx-copy'></i></button>
+                                    <div style="display: flex; align-items: center; gap: 8px; max-width: 240px;">
+                                        ${c.additional_details ? `
+                                            <span style="white-space: pre-wrap; word-break: break-word; font-size: 0.9rem;">${api.escapeHtml(c.additional_details)}</span>
+                                            <button class="btn-icon" onclick="projectDetail.copyCredentialField(${c.id}, 'additional_details')" style="padding: 2px;" title="Copy Additional details"><i class='bx bx-copy'></i></button>
                                         ` : '<span style="color: var(--text-muted);">-</span>'}
                                     </div>
                                 </td>
                                 <td style="text-align: right; white-space: nowrap;">
                                     <div style="display: flex; gap: 6px; justify-content: flex-end; align-items: center;">
-                                        ${api.isSalesforceCredential(c) ? `<button class="btn-cli-login" onclick="projectDetail.soapLoginFromCredential(${c.id})" title="Login to CLI via SOAP"><i class='bx bx-cloud-upload'></i> Login to CLI</button>` : ''}
-                                        <button class="btn-icon" onclick="projectDetail.editCredential(${c.id}, \`${c.label.replace(/'/g, "\\'")}\`, \`${(c.login_url || '').replace(/'/g, "\\'")}\`, \`${(c.username || '').replace(/'/g, "\\'")}\`, \`${(c.password || '').replace(/'/g, "\\'")}\`, \`${(c.security_token || '').replace(/'/g, "\\'")}\`)" title="Edit"><i class='bx bx-edit'></i></button>
+                                        ${api.isSalesforceCredential(c) ? `<button class="btn-cli-login" onclick="projectDetail.webLoginFromCredential(${c.id})" title="Login to CLI via Browser"><i class='bx bx-window-open'></i> Login to CLI</button>` : ''}
+                                        <button class="btn-icon" onclick="projectDetail.editCredential(${c.id})" title="Edit"><i class='bx bx-edit'></i></button>
                                         <button class="btn-icon" style="color: var(--danger-color);" onclick="projectDetail.deleteCredential(${c.id})" title="Delete"><i class='bx bx-trash'></i></button>
                                     </div>
                                 </td>
@@ -540,17 +533,24 @@ class ProjectDetail {
         `;
     }
 
-    soapLoginFromCredential(credId) {
+    webLoginFromCredential(credId) {
         const cred = this.currentProject.credentials.find(c => c.id === credId);
         if (!cred) return;
 
-        modals.showSoapLoginForm({ credential: cred, projectId: this.currentProject.id }, async (data) => {
+        const cleanUsername = (cred.username || '').trim().toLowerCase();
+        const matchingConn = cleanUsername
+            ? this.currentProject.connections?.find(conn => (conn.username || '').trim().toLowerCase() === cleanUsername)
+            : null;
+        const defaultAlias = matchingConn?.alias || cred.label || '';
+
+        modals.showCliLoginForm({ credential: cred, projectId: this.currentProject.id, defaultAlias }, async (data) => {
             try {
-                const result = await api.soapLoginConnection(data);
+                const result = await api.webLoginConnection(data);
                 modals.close();
-                app.showToast(`Successfully authenticated ${result.alias} (${result.username}) via SOAP API`);
+                app.showToast(`Successfully authenticated ${result.alias}${result.username ? ` (${result.username})` : ''} via Browser UI`);
                 this.render(this.currentProject.id);
             } catch (err) {
+                modals.close();
                 app.showToast(err.message, 'error');
             }
         });
@@ -562,21 +562,22 @@ class ProjectDetail {
                 await api.addCredential(this.currentProject.id, data);
                 app.showToast('Credentials added successfully', 'success');
                 modals.close();
-                this.load(this.currentProject.id);
+                this.render(this.currentProject.id);
             } catch (err) {
                 app.showToast(err.message, 'error');
             }
         });
     }
 
-    editCredential(id, label, login_url, username, password, security_token) {
-        const credential = { id, label, login_url, username, password, security_token };
+    editCredential(id) {
+        const credential = this.currentProject?.credentials?.find(c => c.id === id);
+        if (!credential) return;
         modals.showCredentialForm(credential, async (data) => {
             try {
                 await api.updateCredential(id, data);
                 app.showToast('Credentials updated successfully', 'success');
                 modals.close();
-                this.load(this.currentProject.id);
+                this.render(this.currentProject.id);
             } catch (err) {
                 app.showToast(err.message, 'error');
             }
@@ -588,7 +589,7 @@ class ProjectDetail {
         try {
             await api.removeCredential(id);
             app.showToast('Credentials deleted successfully', 'success');
-            this.load(this.currentProject.id);
+            this.render(this.currentProject.id);
         } catch (err) {
             app.showToast(err.message, 'error');
         }
