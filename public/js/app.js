@@ -2,6 +2,7 @@ class App {
     constructor() {
         this.navIds = [
             'nav-dashboard',
+            'nav-task-search',
             'nav-credentials',
             'nav-cli',
             'nav-git',
@@ -49,6 +50,7 @@ class App {
         };
 
         bindClick('nav-dashboard', () => this.navigateHome());
+        bindClick('nav-task-search', () => this.navigateTaskSearch());
         bindClick('nav-credentials', () => this.navigateCredentials());
         bindClick('nav-cli', () => this.navigateCli());
         bindClick('nav-git', () => this.navigateGit());
@@ -96,6 +98,11 @@ class App {
     navigateHome() {
         this.setActiveNav('nav-dashboard');
         dashboard.render();
+    }
+
+    navigateTaskSearch() {
+        this.setActiveNav('nav-task-search');
+        taskSearch.render();
     }
 
     navigateCredentials() {

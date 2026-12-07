@@ -9,6 +9,7 @@ const taskRoutes = require('./routes/tasks');
 const credentialRoutes = require('./routes/credentials');
 const globalCredentialRoutes = require('./routes/globalCredentials');
 const imageConverterRoutes = require('./routes/imageConverter');
+const csWorkRoutes = require('./routes/csWork');
 const { openInIDE } = require('./services/ideLauncher');
 
 const app = express();
@@ -28,16 +29,30 @@ app.use('/api/tasks', taskRoutes);
 app.use('/api/credentials', credentialRoutes);
 app.use('/api/global-credentials', globalCredentialRoutes);
 app.use('/api/image-converter', imageConverterRoutes);
+app.use('/api/cs-work', csWorkRoutes);
 
 app.post('/api/ide/open', async (req, res) => {
-    const { ide = 'antigravity', path: targetPath = null } = req.body || {};
+    const {
+        ide = 'antigravity',
+        path: targetPath = null,
+        reuseWindow = false,
+        newWindow = false
+    } = req.body || {};
     try {
-        const result = await openInIDE(targetPath, ide);
+        const result = await openInIDE(targetPath, ide, {
+            reuseWindow: Boolean(reuseWindow),
+            newWindow: Boolean(newWindow)
+        });
         res.json({ success: true, ...result });
     } catch (error) {
         console.error('Error opening IDE:', error);
         res.status(error.statusCode || 500).json({ error: error.message || 'Failed to open IDE' });
     }
+});
+
+// Return JSON 404 for unmatched API routes instead of SPA HTML
+app.use('/api', (req, res) => {
+    res.status(404).json({ error: `API endpoint not found: ${req.method} ${req.originalUrl}` });
 });
 
 // Serve Frontend fallback

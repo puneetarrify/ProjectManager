@@ -17,7 +17,17 @@ class ApiClient {
 
         try {
             const response = await fetch(`${this.baseUrl}${endpoint}`, options);
-            const result = await response.json();
+            const rawText = await response.text();
+            let result;
+            try {
+                result = rawText ? JSON.parse(rawText) : {};
+            } catch {
+                throw new Error(
+                    rawText.trim().startsWith('<')
+                        ? 'Server returned HTML instead of JSON. Please restart ProjectManager (node server/index.js).'
+                        : 'Server returned an invalid non-JSON response.'
+                );
+            }
 
             if (!response.ok) {
                 throw new Error(result.error || 'API Request Failed');
@@ -64,7 +74,8 @@ class ApiClient {
     removeTask(id) { return this.request(`/tasks/${id}`, 'DELETE'); }
     getTaskContent(id) { return this.request(`/tasks/${id}/content`); }
     openTaskContext(id, ide) { return this.request(`/tasks/${id}/context/open`, 'POST', { ide }); }
-    openIDE(ide = 'antigravity', path = null) { return this.request('/ide/open', 'POST', { ide, path }); }
+    openIDE(ide = 'antigravity', path = null, options = {}) { return this.request('/ide/open', 'POST', { ide, path, ...options }); }
+    searchCsWorkTask(taskId) { return this.request(`/cs-work/tasks/search?id=${encodeURIComponent(taskId)}`); }
     refreshProjectContext(id) { return this.request(`/projects/${id}/context/refresh`, 'POST'); }
 
     escapeHtml(value) {

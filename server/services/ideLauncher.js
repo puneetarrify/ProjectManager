@@ -15,6 +15,13 @@ const IDE_CANDIDATES = {
         'antigravity-ide',
         'antigravity'
     ],
+    vscode: [
+        '/usr/share/code/code',
+        '/usr/bin/code',
+        '/usr/share/code/bin/code',
+        '/usr/local/bin/code',
+        'code'
+    ],
     intellij: [
         path.join(os.homedir(), '.local/share/JetBrains/Toolbox/scripts/idea'),
         '/usr/local/bin/idea',
@@ -30,7 +37,7 @@ const IDE_CANDIDATES = {
  * falling back to the bare command name on PATH.
  */
 function resolveIdeExecutable(ide) {
-    const key = ide === 'antigravity' ? 'antigravity' : 'intellij';
+    const key = IDE_CANDIDATES[ide] ? ide : 'intellij';
     const candidates = IDE_CANDIDATES[key];
 
     for (const candidate of candidates) {
@@ -70,7 +77,7 @@ function buildCleanIdeEnv() {
  * Open a local directory/file (or a new window if targetPath is omitted) in the specified IDE.
  * Validates that targetPath exists when provided and reports spawn/exit failures.
  */
-function openInIDE(targetPath, ide) {
+function openInIDE(targetPath, ide, options = {}) {
     return new Promise((resolve, reject) => {
         if (targetPath !== null && targetPath !== undefined && targetPath !== '') {
             if (!fs.existsSync(targetPath)) {
@@ -84,11 +91,21 @@ function openInIDE(targetPath, ide) {
         const args = [];
         if (ide === 'antigravity') {
             args.push('--no-sandbox');
-        }
-        if (targetPath) {
-            args.push(targetPath);
-        } else if (ide === 'antigravity') {
+            if (targetPath) {
+                if (options.reuseWindow) {
+                    args.push('--reuse-window');
+                }
+                args.push(targetPath);
+            } else {
+                args.push('--new-window');
+            }
+        } else if (ide === 'vscode') {
             args.push('--new-window');
+            if (targetPath) {
+                args.push(targetPath);
+            }
+        } else if (targetPath) {
+            args.push(targetPath);
         }
         const env = buildCleanIdeEnv();
 

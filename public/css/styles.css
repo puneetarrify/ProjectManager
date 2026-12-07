@@ -579,4 +579,69 @@ select.form-control {
     padding: 1px 3px;
 }
 
+/* Task Search View */
+.task-search-container {
+    max-width: 820px;
+    margin: 0 auto;
+    animation: fadeIn 0.25s ease;
+}
+
+.task-search-panel {
+    padding: 28px;
+}
+
+.task-search-bar {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+}
+
+.task-search-bar .form-control {
+    flex: 1;
+}
+
+.task-search-empty,
+.task-not-found {
+    padding: 44px 28px;
+    text-align: center;
+}
+
+.task-result-card {
+    padding: 28px;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+}
+
+.task-subtask-box {
+    margin-top: 12px;
+    padding: 12px 14px;
+    border-radius: var(--radius-md);
+    background: rgba(253, 203, 110, 0.08);
+    border-left: 3px solid var(--warning-color);
+}
+
+.task-folder-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 14px 16px;
+    border-radius: var(--radius-md);
+    background: rgba(0, 0, 0, 0.25);
+    border: 1px solid var(--border-color);
+}
+
+.task-folder-path {
+    font-family: monospace;
+    font-size: 0.9rem;
+    color: var(--success-color);
+    word-break: break-all;
+}
+
+.task-open-actions {
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+}
 
