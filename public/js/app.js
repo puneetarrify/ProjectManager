@@ -3,6 +3,7 @@ class App {
         this.navIds = [
             'nav-dashboard',
             'nav-task-search',
+            'nav-quick-access',
             'nav-credentials',
             'nav-cli',
             'nav-git',
@@ -51,6 +52,7 @@ class App {
 
         bindClick('nav-dashboard', () => this.navigateHome());
         bindClick('nav-task-search', () => this.navigateTaskSearch());
+        bindClick('nav-quick-access', () => this.navigateQuickAccess());
         bindClick('nav-credentials', () => this.navigateCredentials());
         bindClick('nav-cli', () => this.navigateCli());
         bindClick('nav-git', () => this.navigateGit());
@@ -103,6 +105,11 @@ class App {
     navigateTaskSearch() {
         this.setActiveNav('nav-task-search');
         taskSearch.render();
+    }
+
+    navigateQuickAccess() {
+        this.setActiveNav('nav-quick-access');
+        quickAccess.render();
     }
 
     navigateCredentials() {

@@ -78,6 +78,17 @@ class ApiClient {
     searchCsWorkTask(taskId) { return this.request(`/cs-work/tasks/search?id=${encodeURIComponent(taskId)}`); }
     refreshProjectContext(id) { return this.request(`/projects/${id}/context/refresh`, 'POST'); }
 
+    // Quick Commands / Command Hub
+    getQuickCommands() { return this.request('/quick-commands'); }
+    createQuickCommand(data) { return this.request('/quick-commands', 'POST', data); }
+    updateQuickCommand(id, data) { return this.request(`/quick-commands/${id}`, 'PUT', data); }
+    toggleQuickCommandPin(id, isPinned) {
+        const body = typeof isPinned === 'boolean' ? { is_pinned: isPinned } : {};
+        return this.request(`/quick-commands/${id}/pin`, 'POST', body);
+    }
+    trackQuickCommandUse(id) { return this.request(`/quick-commands/${id}/use`, 'POST'); }
+    deleteQuickCommand(id) { return this.request(`/quick-commands/${id}`, 'DELETE'); }
+
     escapeHtml(value) {
         return String(value ?? '')
             .replace(/&/g, '&amp;')

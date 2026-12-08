@@ -1,7 +1,8 @@
 const Database = require('better-sqlite3');
 const path = require('path');
+const { DEFAULT_QUICK_COMMANDS, LEGACY_V1_CONTENT_BY_TITLE } = require('./data/quickCommandSeeds');
 
-const dbPath = path.join(__dirname, '../data/projects.db');
+const dbPath = process.env.DB_PATH || path.join(__dirname, '../data/projects.db');
 const db = new Database(dbPath, { verbose: console.log });
 
 // Enable foreign keys
@@ -116,7 +117,108 @@ function initDb() {
         login_url TEXT DEFAULT '',
         created_at TEXT DEFAULT (datetime('now', 'localtime'))
     );
+
+    CREATE TABLE IF NOT EXISTS app_meta (
+        key TEXT PRIMARY KEY,
+        value TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS quick_commands (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        title TEXT NOT NULL,
+        category TEXT NOT NULL DEFAULT 'General',
+        item_type TEXT NOT NULL DEFAULT 'prompt' CHECK(item_type IN ('prompt', 'command', 'snippet', 'link')),
+        content TEXT NOT NULL,
+        url TEXT DEFAULT '',
+        description TEXT DEFAULT '',
+        tags TEXT DEFAULT '',
+        is_pinned INTEGER DEFAULT 0,
+        usage_count INTEGER DEFAULT 0,
+        sort_order INTEGER DEFAULT 0,
+        created_at TEXT DEFAULT (datetime('now', 'localtime')),
+        updated_at TEXT DEFAULT (datetime('now', 'localtime'))
+    );
   `);
+
+  const seededMeta = db.prepare("SELECT value FROM app_meta WHERE key = 'quick_commands_seeded'").get();
+  const quickCount = db.prepare('SELECT COUNT(*) as count FROM quick_commands').get();
+  const insertQuick = db.prepare(`
+      INSERT INTO quick_commands (title, category, item_type, content, url, description, tags, is_pinned, sort_order)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `);
+
+  if (!seededMeta && quickCount.count === 0) {
+      const seedQuickCommands = db.transaction((items) => {
+          items.forEach((item, index) => {
+              insertQuick.run(
+                  item.title,
+                  item.category,
+                  item.item_type || 'prompt',
+                  item.content,
+                  item.url || '',
+                  item.description || '',
+                  item.tags || '',
+                  item.is_pinned ? 1 : 0,
+                  index + 1
+              );
+          });
+          db.prepare("INSERT OR REPLACE INTO app_meta (key, value) VALUES ('quick_commands_seeded', '2')").run();
+      });
+      seedQuickCommands(DEFAULT_QUICK_COMMANDS);
+  } else if (seededMeta && seededMeta.value === '1') {
+      const selectByTitle = db.prepare('SELECT id, content FROM quick_commands WHERE title = ?');
+      const updateOrderOnly = db.prepare('UPDATE quick_commands SET sort_order = ? WHERE id = ?');
+      const updateLegacyPreset = db.prepare(`
+          UPDATE quick_commands
+          SET content = ?, description = ?, tags = ?, sort_order = ?, updated_at = datetime('now', 'localtime')
+          WHERE id = ?
+      `);
+
+      const migrateToV2 = db.transaction((items) => {
+          const presetTitles = new Set(items.map(i => i.title));
+          const allRows = db.prepare('SELECT id, title FROM quick_commands ORDER BY sort_order ASC, id ASC').all();
+          let customOffset = items.length + 1;
+          allRows.forEach((row) => {
+              if (!presetTitles.has(row.title)) {
+                  updateOrderOnly.run(customOffset++, row.id);
+              }
+          });
+
+          items.forEach((item, index) => {
+              const order = index + 1;
+              const existing = selectByTitle.get(item.title);
+              if (existing) {
+                  const legacyText = LEGACY_V1_CONTENT_BY_TITLE[item.title];
+                  if (legacyText && existing.content === legacyText) {
+                      updateLegacyPreset.run(
+                          item.content,
+                          item.description || '',
+                          item.tags || '',
+                          order,
+                          existing.id
+                      );
+                  } else {
+                      updateOrderOnly.run(order, existing.id);
+                  }
+              } else {
+                  insertQuick.run(
+                      item.title,
+                      item.category,
+                      item.item_type || 'prompt',
+                      item.content,
+                      item.url || '',
+                      item.description || '',
+                      item.tags || '',
+                      item.is_pinned ? 1 : 0,
+                      order
+                  );
+              }
+          });
+
+          db.prepare("INSERT OR REPLACE INTO app_meta (key, value) VALUES ('quick_commands_seeded', '2')").run();
+      });
+      migrateToV2(DEFAULT_QUICK_COMMANDS);
+  }
 
   renameColumnIfExists('project_credentials', 'security_token', 'additional_details');
   renameColumnIfExists('global_credentials', 'security_token', 'additional_details');
