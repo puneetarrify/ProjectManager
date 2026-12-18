@@ -92,7 +92,9 @@ function openInIDE(targetPath, ide, options = {}) {
         if (ide === 'antigravity') {
             args.push('--no-sandbox');
             if (targetPath) {
-                if (options.reuseWindow) {
+                if (options.newWindow) {
+                    args.push('--new-window');
+                } else if (options.reuseWindow) {
                     args.push('--reuse-window');
                 }
                 args.push(targetPath);

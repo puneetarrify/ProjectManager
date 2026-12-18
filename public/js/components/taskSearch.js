@@ -227,11 +227,8 @@ class TaskSearch {
         btnEl.innerHTML = `<i class='bx bx-loader-alt bx-spin'></i> Opening...`;
 
         try {
-            const options = ide === 'antigravity'
-                ? { reuseWindow: true }
-                : { newWindow: true };
-            await api.openIDE(ide, folderPath, options);
-            const label = ide === 'vscode' ? 'VS Code (new window)' : 'Antigravity (current window)';
+            await api.openIDE(ide, folderPath, { newWindow: true });
+            const label = ide === 'vscode' ? 'VS Code (new window)' : 'Antigravity (new window)';
             app.showToast(`Opening task folder in ${label}...`, 'success');
         } catch (error) {
             app.showToast(error.message, 'error');
