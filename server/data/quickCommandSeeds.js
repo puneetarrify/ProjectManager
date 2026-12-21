@@ -41,7 +41,7 @@ const DEFAULT_QUICK_COMMANDS = [
         is_pinned: 1,
         content: `For task XYZ, we also need to update the Git repository:
 GitHub: https://github.com/CampUS-Stack/
-Folder path: /home/kritik/github-cs/
+Folder path: /mnt/arrify/github-cs/
 
 Before committing any task, configure the repository-local Git author as:
 git config user.name "kritikgarg"
@@ -52,6 +52,20 @@ Ensure both the author and committer use this identity before pushing.
 Use GitHub account: kritikgarg-cs
 
 Use a separate branch, and before committing, tell me what you are going to add.`
+    },
+    {
+        title: 'Moved GitHub Folder Paths',
+        category: 'GitHub',
+        item_type: 'prompt',
+        url: '',
+        description: 'Updated storage paths for github-cs and GITHUB folders after moving to /mnt/arrify/.',
+        tags: 'github, path, moved, storage, arrify, github-cs, mnt',
+        is_pinned: 0,
+        content: `The old GitHub folders have been moved to new storage:
+- /home/kritik/github-cs/ -> /mnt/arrify/github-cs/
+- /home/kritik/GITHUB/ -> /mnt/arrify/GITHUB/
+
+Please use the new paths under /mnt/arrify/ for any references, git operations, or file lookups.`
     },
     {
         title: 'Pre-Commit Status & Diff Preview',

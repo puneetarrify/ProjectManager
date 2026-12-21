@@ -18,7 +18,7 @@ class TaskSearch {
                             Search CS-Work Task by ID
                         </h2>
                         <p style="color: var(--text-muted); font-size: 0.92rem;">
-                            Searches task and subtask folders inside <code>/home/kritik/GITHUB/CS-Work/</code> by ClickUp Task ID.
+                            Searches task and subtask folders inside <code>/mnt/arrify/GITHUB/CS-Work/</code> by ClickUp Task ID.
                         </p>
                     </div>
 
@@ -144,7 +144,7 @@ class TaskSearch {
                     <i class='bx bx-error-circle' style="font-size: 2.5rem; color: var(--danger-color);"></i>
                     <h3 style="margin-top: 12px; color: var(--text-main);">Task Not Found</h3>
                     <p style="color: var(--text-muted); margin-top: 6px;">
-                        ${api.escapeHtml(this.lastResult.message || 'No matching task folder found in /home/kritik/GITHUB/CS-Work/.')}
+                        ${api.escapeHtml(this.lastResult.message || 'No matching task folder found in /mnt/arrify/GITHUB/CS-Work/.')}
                     </p>
                 </div>
             `;

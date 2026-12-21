@@ -1,7 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 
-const DEFAULT_CS_WORK_ROOT = '/home/kritik/GITHUB/CS-Work';
+const DEFAULT_CS_WORK_ROOT = '/mnt/arrify/GITHUB/CS-Work';
 
 /**
  * Normalize a user-supplied task ID (handles leading #, whitespace, or ClickUp URLs).
@@ -46,7 +46,7 @@ function buildParentTaskInfo(clientName, taskDirName, taskFolderPath, parentMeta
 }
 
 /**
- * Search /home/kritik/GITHUB/CS-Work for a parent task or subtask by ClickUp ID.
+ * Search /mnt/arrify/GITHUB/CS-Work for a parent task or subtask by ClickUp ID.
  * When a subtask matches, returns the parent task folder as the target folderPath.
  */
 function findTaskInCsWork(rawTaskId, csWorkRoot = process.env.CS_WORK_ROOT || DEFAULT_CS_WORK_ROOT) {
