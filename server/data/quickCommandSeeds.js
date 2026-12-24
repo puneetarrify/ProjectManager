@@ -138,6 +138,16 @@ Please use the new paths under /mnt/arrify/ for any references, git operations, 
         content: 'Kindly review the task along with the latest comments and share the current status, including any required next actions based on the recent feedback.'
     },
     {
+        title: 'Explain Task, Status & Last Activity',
+        category: 'Task Workflow',
+        item_type: 'prompt',
+        url: '',
+        description: 'Explains the task simply, reviews latest comments/feedback, summarizes done vs pending, and notes when it was last worked on.',
+        tags: 'explain, status, comments, feedback, completed, pending, last worked, recap',
+        is_pinned: 0,
+        content: 'First, explain the task in simple terms. Then review the latest comments and recent feedback to understand the current status. Tell me where we currently stand on this task, what has been completed, and what is still pending. Also, mention when we last worked on this task.'
+    },
+    {
         title: 'Next Actions from Feedback',
         category: 'Task Workflow',
         item_type: 'prompt',
