@@ -11,7 +11,8 @@ class App {
             'nav-image-converter',
             'nav-html-viewer',
             'nav-words-counter',
-            'nav-text-compare'
+            'nav-text-compare',
+            'nav-file-viewer'
         ];
         this.bindGlobalEvents();
         this.navigateHome();
@@ -61,6 +62,7 @@ class App {
         bindClick('nav-html-viewer', () => this.navigateHtmlViewer());
         bindClick('nav-words-counter', () => this.navigateWordsCounter());
         bindClick('nav-text-compare', () => this.navigateTextCompare());
+        bindClick('nav-file-viewer', () => this.navigateFileViewer());
 
         const btnNewProject = document.getElementById('btn-new-project');
         if (btnNewProject) {
@@ -150,6 +152,11 @@ class App {
     navigateTextCompare() {
         this.setActiveNav('nav-text-compare');
         textCompare.render();
+    }
+
+    navigateFileViewer() {
+        this.setActiveNav('nav-file-viewer');
+        fileViewer.render();
     }
 
     navigateToProject(id) {

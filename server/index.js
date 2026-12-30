@@ -11,6 +11,7 @@ const globalCredentialRoutes = require('./routes/globalCredentials');
 const imageConverterRoutes = require('./routes/imageConverter');
 const csWorkRoutes = require('./routes/csWork');
 const quickCommandRoutes = require('./routes/quickCommands');
+const fileViewerRoutes = require('./routes/fileViewer');
 const { openInIDE } = require('./services/ideLauncher');
 
 const app = express();
@@ -32,6 +33,7 @@ app.use('/api/global-credentials', globalCredentialRoutes);
 app.use('/api/image-converter', imageConverterRoutes);
 app.use('/api/cs-work', csWorkRoutes);
 app.use('/api/quick-commands', quickCommandRoutes);
+app.use('/api/file-viewer', fileViewerRoutes);
 
 app.post('/api/ide/open', async (req, res) => {
     const {
